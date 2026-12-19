@@ -10,8 +10,9 @@ if (!secret) {
 
 const secretKey = new TextEncoder().encode(secret);
 
-export async function createAccessToken(userId) {
-  const token = await new SignJWT({})
+
+export async function createAccessToken(userId, type) {
+  const token = await new SignJWT({ type })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(userId)
     .setIssuedAt()
@@ -20,6 +21,7 @@ export async function createAccessToken(userId) {
 
   return token;
 }
+
 
 export async function verifyAccessToken(token) {
   try {

@@ -1,12 +1,14 @@
 import { verifyAccessToken } from "@/lib/jwt";
+import prisma from "@/lib/prisma";
 
-export async function getAuthenticatedUser(request) {
+
+async function getAuthenticatedPayload(request, expectedType) {
+  // 1. Read cookie
   const cookieHeader = request.headers.get("cookie");
 
-  if (!cookieHeader) {
-    return null;
-  }
+  if (!cookieHeader) return null;
 
+  // 2. Extract access token
   const cookies = Object.fromEntries(
     cookieHeader.split(";").map((cookie) => {
       const [key, ...value] = cookie.trim().split("=");
@@ -16,17 +18,135 @@ export async function getAuthenticatedUser(request) {
 
   const token = cookies.accessToken;
 
-  if (!token) {
+  if (!token) return null;
+
+  // 3. Verify JWT
+  const payload = await verifyAccessToken(token);
+
+  // 4. Validate token identity and type
+  if (!payload?.sub || payload.type !== expectedType) {
     return null;
   }
 
-  const payload = await verifyAccessToken(token);
+  return payload;
+}
 
-  if (!payload?.sub) {
+
+export async function getAuthenticatedUser(request) {
+
+  const payload = await getAuthenticatedPayload(
+    request,
+    "CUSTOMER"
+  );
+
+  if (!payload) return null;
+  // const cookieHeader = request.headers.get("cookie");
+
+  // if (!cookieHeader) return null;
+
+  // const cookies = Object.fromEntries(
+  //   cookieHeader.split(";").map((cookie) => {
+  //     const [key, ...value] = cookie.trim().split("=");
+  //     return [key, value.join("=")];
+  //   })
+  // );
+
+  // const token = cookies.accessToken;
+
+  // if (!token) return null;
+
+  // // Verify JWT
+  // const payload = await verifyAccessToken(token);
+
+  // if (!payload?.sub || payload.type !== "CUSTOMER") {
+  //   return null;
+  // }
+
+  // Verify current user status and customer record
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: {
+      id: true,
+      status: true,
+      customer: {
+        select: {
+          id: true,
+        },
+      },
+    },
+  });
+
+  if (!user || user.status !== "ACTIVE" || !user.customer) {
     return null;
   }
 
   return {
-    userId: payload.sub,
+    userId: user.id,
+    customerId: user.customer.id,
   };
 }
+
+
+
+
+export async function getAuthenticatedAdmin(request) {
+  const payload = await getAuthenticatedPayload(
+    request,
+    "ADMIN"
+  );
+
+  if (!payload) return null;
+  // // 1. Read the access token from the cookie
+  // const cookieHeader = request.headers.get("cookie");
+
+  // if (!cookieHeader) {
+  //   return null;
+  // }
+
+  // const cookies = Object.fromEntries(
+  //   cookieHeader.split(";").map((cookie) => {
+  //     const [key, ...value] = cookie.trim().split("=");
+  //     return [key, value.join("=")];
+  //   })
+  // );
+
+  // const token = cookies.accessToken;
+
+  // if (!token) {
+  //   return null;
+  // }
+
+  // // 2. Verify JWT
+  // const payload = await verifyAccessToken(token);
+
+  // if (!payload?.sub || payload.type !== "ADMIN") {
+  //   return null;
+  // }
+
+  // 3. Verify admin account in database
+  const user = await prisma.user.findUnique({
+    where: {
+      id: payload.sub,
+    },
+    select: {
+      id: true,
+      status: true,
+      admin: {
+        select: {
+          id: true,
+        },
+      },
+    },
+  });
+
+  // 4. Check account and admin status
+  if (!user || user.status !== "ACTIVE" || !user.admin) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    adminId: user.admin.id,
+  };
+}
+
