@@ -22,6 +22,7 @@
 /prisma/migrations
 /prisma/seed.js
 
+
 # misc
 .DS_Store
 *.pem
