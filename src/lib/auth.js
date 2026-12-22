@@ -1,14 +1,13 @@
 import { verifyAccessToken } from "@/lib/jwt";
 import prisma from "@/lib/prisma";
+import { hasPermission } from "@/lib/permissions";
 
 
-async function getAuthenticatedPayload(request, expectedType) {
-  // 1. Read cookie
+async function getAuthenticatedPayload(request, expectedType, cookieName) {
   const cookieHeader = request.headers.get("cookie");
 
   if (!cookieHeader) return null;
 
-  // 2. Extract access token
   const cookies = Object.fromEntries(
     cookieHeader.split(";").map((cookie) => {
       const [key, ...value] = cookie.trim().split("=");
@@ -16,14 +15,12 @@ async function getAuthenticatedPayload(request, expectedType) {
     })
   );
 
-  const token = cookies.accessToken;
+  const token = cookies[cookieName];
 
   if (!token) return null;
 
-  // 3. Verify JWT
   const payload = await verifyAccessToken(token);
 
-  // 4. Validate token identity and type
   if (!payload?.sub || payload.type !== expectedType) {
     return null;
   }
@@ -35,9 +32,10 @@ async function getAuthenticatedPayload(request, expectedType) {
 export async function getAuthenticatedUser(request) {
 
   const payload = await getAuthenticatedPayload(
-    request,
-    "CUSTOMER"
-  );
+  request,
+  "CUSTOMER",
+  "customerAccessToken"
+);
 
   if (!payload) return null;
   // const cookieHeader = request.headers.get("cookie");
@@ -91,10 +89,10 @@ export async function getAuthenticatedUser(request) {
 
 export async function getAuthenticatedAdmin(request) {
   const payload = await getAuthenticatedPayload(
-    request,
-    "ADMIN"
-  );
-
+  request,
+  "ADMIN",
+  "adminAccessToken"
+);
   if (!payload) return null;
   // // 1. Read the access token from the cookie
   // const cookieHeader = request.headers.get("cookie");
@@ -148,5 +146,34 @@ export async function getAuthenticatedAdmin(request) {
     userId: user.id,
     adminId: user.admin.id,
   };
+}
+
+
+export async function authorizeAdmin(request, permissionKey) {
+  // 1. Check authentication
+  const admin = await getAuthenticatedAdmin(request);
+
+  if (!admin) {
+    return {
+      error: "UNAUTHORIZED",
+      status: 401,
+    };
+  }
+
+  // 2. Check permission
+  const allowed = await hasPermission(
+    admin.adminId,
+    permissionKey
+  );
+
+  if (!allowed) {
+    return {
+      error: "FORBIDDEN",
+      status: 403,
+    };
+  }
+
+  // 3. Allow access
+  return { admin };
 }
 

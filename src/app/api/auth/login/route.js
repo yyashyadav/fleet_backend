@@ -24,6 +24,8 @@ export async function POST(request) {
         "Path=/",
         "Max-Age=900",
     ].filter(Boolean).join("; ");
+    
+    
 
     return Response.json(
     {
@@ -35,7 +37,7 @@ export async function POST(request) {
     {
         status: 200,
         headers: {
-        "Set-Cookie": `accessToken=${result.accessToken}; ${cookieOptions}`,
+        "Set-Cookie": `customerAccessToken=${result.accessToken}; ${cookieOptions}`,
         },
     }
     );

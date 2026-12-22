@@ -8,7 +8,7 @@ export async function POST() {
       status: 200,
       headers: {
         "Set-Cookie":
-          "accessToken=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" +
+          "customerAccessToken=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" +
           (process.env.NODE_ENV === "production" ? "; Secure" : ""),
       },
     }

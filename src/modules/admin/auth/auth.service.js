@@ -41,7 +41,7 @@ export async function loginAdmin(data) {
   }
 
   // 5. Generate access token
-  const accessToken = await createAccessToken(user.id);
+  const accessToken = await createAccessToken(user.id,"ADMIN");
 
   return {
     message: "Admin login successful",
