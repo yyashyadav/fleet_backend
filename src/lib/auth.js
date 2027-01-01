@@ -176,4 +176,40 @@ export async function authorizeAdmin(request, permissionKey) {
   // 3. Allow access
   return { admin };
 }
+//driver authentication
 
+export async function getAuthenticatedDriver(request) {
+  const payload = await getAuthenticatedPayload(
+    request,
+    "DRIVER",
+    "driverAccessToken"
+  );
+
+  if (!payload) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: {
+      id: true,
+      status: true,
+      driver: {
+        select: {
+          id: true,
+          availabilityStatus: true,
+        },
+      },
+    },
+  });
+
+  if (!user || user.status !== "ACTIVE" || !user.driver) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    driverId: user.driver.id,
+    availabilityStatus: user.driver.availabilityStatus,
+  };
+}
